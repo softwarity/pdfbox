@@ -396,19 +396,18 @@ The published **artifact is the multi-arch Docker image** (`docker.io/softwarity
 
 1. Keep [`RELEASE_NOTES.md`](RELEASE_NOTES.md) up to date as you merge: write user-facing changes
    under the `## NEXT RELEASE` heading. That section becomes the published release notes.
-2. Run the **Release** workflow (Actions → Release → Run workflow) and pick `patch` / `minor` /
-   `major`. It first runs `mvn verify` (a red `main` is never tagged), then release-flow, in one
-   commit on `main`: computes the next `vX.Y.Z` from the latest tag, **syncs `pom.xml`'s `<version>`**
+2. Push to `main`. Once **CI** is green, its run waits on the job **Release (approve to publish)**: approve it
+   (**Review deployments**). An empty comment is a `patch`; write `minor` or `major` otherwise. In one commit on
+   `main`, the job computes the next `vX.Y.Z` from the latest tag, **syncs `pom.xml`'s `<version>`**
    (`maven_docker` mode, `mvn versions:set` in a `maven:3-eclipse-temurin-25` container), **syncs the
    Helm chart** `helm/pdfbox/Chart.yaml` (`version` and `appVersion`, so `image.tag: ""` deploys the
-   released image), renames `## NEXT RELEASE` → `## X.Y.Z`, tags and pushes, publishes the GitHub
-   Release, and reopens a fresh `## NEXT RELEASE`.
-3. The pushed tag triggers **Docker release**, which runs `mvn verify` then builds and publishes the
-   `amd64` + `arm64` image, tagged `latest`, `X.Y.Z` and `X.Y`.
+   released image), renames `## NEXT RELEASE` → `## X.Y.Z`, reopens a fresh one, tags, pushes, and creates
+   the GitHub Release.
+3. The same run then builds the `amd64` + `arm64` image from that tag and publishes it as `latest`, `X.Y.Z` and
+   `X.Y`.
 
-> The tag is pushed with a **PAT** (the `PAT_TOKEN` secret, used by `actions/checkout`), not the
-> default `GITHUB_TOKEN` — GitHub does not re-trigger workflows for `GITHUB_TOKEN` pushes, so the
-> Docker release would otherwise never start.
+Not approving costs nothing, and a commit whose message contains `[skip release]` offers no release. Only
+this job can create a `v*` tag.
 
 ## How it works
 

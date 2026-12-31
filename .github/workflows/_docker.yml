@@ -2,10 +2,17 @@ name: Reusable Docker build & publish
 
 # Reusable multi-arch build. Each architecture is built on its NATIVE runner
 # (no QEMU emulation) in parallel, pushed by digest; a final job assembles the
-# manifest list. Tags are derived from the caller's ref by metadata-action, so
-# the same logic serves branch pushes (CI) and version tags (release).
+# manifest list. Without a version, the
+# tags are those of the branch; with one, the image is built from its tag and
+# carries X.Y.Z, X.Y and latest.
 on:
   workflow_call:
+    inputs:
+      version:
+        description: Released version, without the v; empty for a branch build
+        required: false
+        default: ''
+        type: string
 
 env:
   IMAGE: docker.io/softwarity/pdfbox
@@ -20,6 +27,8 @@ jobs:
         platform: [linux/amd64, linux/arm64]
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.version && format('v{0}', inputs.version) || '' }}
       - name: Prepare platform name
         run: echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
         env:
@@ -53,7 +62,7 @@ jobs:
       - name: Upload digest
         uses: actions/upload-artifact@v7
         with:
-          name: digests-${{ env.PLATFORM_PAIR }}
+          name: digests-${{ inputs.version || 'branch' }}-${{ env.PLATFORM_PAIR }}
           path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 1
@@ -67,7 +76,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           path: ${{ runner.temp }}/digests
-          pattern: digests-*
+          pattern: digests-${{ inputs.version || 'branch' }}-*
           merge-multiple: true
       - uses: docker/setup-buildx-action@v3
       - name: Docker tags
@@ -76,10 +85,10 @@ jobs:
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=ref,event=branch
+            type=ref,event=branch,enable=${{ inputs.version == '' }}
             type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }},enable=${{ inputs.version != '' }}
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
         with:
