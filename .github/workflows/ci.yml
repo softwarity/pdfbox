@@ -37,7 +37,7 @@ jobs:
   image:
     name: Build & publish image
     needs: build
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/_docker.yml
     secrets: inherit
 
