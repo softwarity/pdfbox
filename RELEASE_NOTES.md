@@ -2,6 +2,8 @@
 
 ## NEXT RELEASE
 
+Maintenance release: no change in the service. The image is now built and published by the run that tested the code, once the release is approved.
+
 ---
 
 ## 2.1.0
